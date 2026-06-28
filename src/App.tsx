@@ -6,6 +6,8 @@ import {
   Settings,
   WifiOff,
 } from 'lucide-react'
+import { mockSnapshot, mockSnapshotItems } from './mocks/snapshotItems'
+import type { SnapshotItem } from './types/snapshot'
 import './App.css'
 
 const navigationItems = [
@@ -17,10 +19,22 @@ const navigationItems = [
 ]
 
 const overviewItems = [
-  { label: 'Original snapshot', value: 'Not loaded' },
+  { label: 'Original snapshot', value: mockSnapshot.name },
   { label: 'Target order', value: 'Not saved' },
-  { label: 'Sync state', value: 'Idle' },
+  { label: 'Videos loaded', value: String(mockSnapshot.item_count) },
 ]
+
+function getDisplayTitle(item: SnapshotItem) {
+  return item.video.title || item.captured_title || 'Unavailable video'
+}
+
+function getDisplayChannel(item: SnapshotItem) {
+  return item.video.channel_title || item.captured_channel_title || 'Unknown channel'
+}
+
+function getDisplayThumbnail(item: SnapshotItem) {
+  return item.video.thumbnail_url || item.captured_thumbnail_url
+}
 
 function App() {
   return (
@@ -66,15 +80,33 @@ function App() {
           ))}
         </section>
 
-        <section className="empty-state" aria-labelledby="empty-state-title">
-          <ListVideo aria-hidden="true" size={32} strokeWidth={1.8} />
-          <div>
-            <h3 id="empty-state-title">No videos loaded</h3>
-            <p>
-              Video rows will appear here with position, thumbnail, title,
-              channel, and availability.
-            </p>
-          </div>
+        <section className="video-list" aria-label="Liked videos">
+          {mockSnapshotItems.map((item) => {
+            const thumbnailUrl = getDisplayThumbnail(item)
+
+            return (
+              <article className="video-row" key={item.id}>
+                <div className="video-position">#{item.position + 1}</div>
+
+                <div className="thumbnail">
+                  {thumbnailUrl ? (
+                    <img alt="" src={thumbnailUrl} />
+                  ) : (
+                    <ListVideo aria-hidden="true" size={24} strokeWidth={1.8} />
+                  )}
+                </div>
+
+                <div className="video-main">
+                  <h3>{getDisplayTitle(item)}</h3>
+                  <p>{getDisplayChannel(item)}</p>
+                </div>
+
+                <span className={`availability ${item.availability}`}>
+                  {item.availability}
+                </span>
+              </article>
+            )
+          })}
         </section>
       </section>
     </main>
