@@ -109,6 +109,65 @@
   margin-bottom: 16px;
 }
 
+.order-controls {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 160px auto auto;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 16px;
+  background: #ffffff;
+}
+
+.order-controls label {
+  display: grid;
+  gap: 6px;
+  color: #6b7280;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.order-controls select,
+.order-controls input {
+  min-height: 38px;
+  min-width: 0;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: #ffffff;
+  color: #111827;
+  font: inherit;
+}
+
+.primary-action,
+.secondary-action {
+  min-height: 38px;
+  border-radius: 6px;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-action {
+  border: 1px solid #b91c1c;
+  background: #d93025;
+  color: #ffffff;
+}
+
+.secondary-action {
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #374151;
+}
+
+.secondary-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 .overview-item,
 .video-list {
   border: 1px solid #e5e7eb;
@@ -137,15 +196,46 @@
 
 .video-row {
   display: grid;
-  grid-template-columns: 64px 128px minmax(0, 1fr) auto;
+  grid-template-columns: 32px 64px 128px minmax(0, 1fr) auto;
   gap: 16px;
   align-items: center;
   padding: 14px 18px;
   border-bottom: 1px solid #eef0f4;
+  background: #ffffff;
+}
+
+.video-row.dragging {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 14px 30px rgba(17, 24, 39, 0.14);
+  opacity: 0.85;
 }
 
 .video-row:last-child {
   border-bottom: 0;
+}
+
+.drag-handle {
+  width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #9ca3af;
+  cursor: grab;
+}
+
+.drag-handle:hover,
+.drag-handle:focus-visible {
+  border-color: #d1d5db;
+  background: #f9fafb;
+  color: #374151;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
 }
 
 .video-position {
@@ -239,8 +329,12 @@
     grid-template-columns: 1fr;
   }
 
+  .order-controls {
+    grid-template-columns: 1fr;
+  }
+
   .video-row {
-    grid-template-columns: 48px 96px minmax(0, 1fr);
+    grid-template-columns: 32px 48px 96px minmax(0, 1fr);
   }
 
   .thumbnail {
@@ -248,7 +342,7 @@
   }
 
   .availability {
-    grid-column: 3;
+    grid-column: 4;
     justify-self: start;
   }
 }
