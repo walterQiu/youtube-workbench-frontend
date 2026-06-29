@@ -42,6 +42,13 @@ type SortableVideoRowProps = {
   index: number
 }
 
+type ComparisonRow = {
+  item: SnapshotItem
+  originalPosition: number
+  targetPosition: number
+  changed: boolean
+}
+
 function getDisplayTitle(item: SnapshotItem) {
   return item.video.title || item.captured_title || 'Unavailable video'
 }
@@ -61,6 +68,24 @@ function hasOrderChanged(
   return baseOrderItems.some(
     (item, index) => item.id !== currentOrderItems[index]?.id,
   )
+}
+
+function getComparisonRows(
+  originalItems: SnapshotItem[],
+  targetOrderItems: SnapshotItem[],
+): ComparisonRow[] {
+  return targetOrderItems.map((item, index) => {
+    const originalIndex = originalItems.findIndex(
+      (originalItem) => originalItem.id === item.id,
+    )
+
+    return {
+      item,
+      originalPosition: originalIndex + 1,
+      targetPosition: index + 1,
+      changed: originalIndex !== index,
+    }
+  })
 }
 
 function SortableVideoRow({ item, index }: SortableVideoRowProps) {
@@ -138,6 +163,9 @@ function App() {
   const targetDiffersFromOriginal = targetOrder
     ? hasOrderChanged(originalItems, targetOrder)
     : false
+  const comparisonRows = targetOrder
+    ? getComparisonRows(originalItems, targetOrder)
+    : []
 
   const overviewItems = [
     { label: 'Original snapshot', value: mockSnapshot.name },
@@ -310,6 +338,60 @@ function App() {
             </section>
           </SortableContext>
         </DndContext>
+
+        <section className="comparison-panel" aria-labelledby="comparison-title">
+          <div className="comparison-header">
+            <div>
+              <p className="section-label">Compare</p>
+              <h3 id="comparison-title">Original vs target order</h3>
+            </div>
+            <div className="comparison-summary">
+              {targetOrder
+                ? `${comparisonRows.filter((row) => row.changed).length} changed`
+                : 'No target saved'}
+            </div>
+          </div>
+
+          {targetOrder ? (
+            <>
+              <div className="comparison-list">
+                {comparisonRows.map((row) => (
+                  <article
+                    className={
+                      row.changed ? 'comparison-row changed' : 'comparison-row'
+                    }
+                    key={row.item.id}
+                  >
+                    <div className="comparison-position">
+                      <span>Original</span>
+                      <strong>#{row.originalPosition}</strong>
+                    </div>
+                    <div className="comparison-position">
+                      <span>Target</span>
+                      <strong>#{row.targetPosition}</strong>
+                    </div>
+                    <div className="comparison-main">
+                      <h4>{getDisplayTitle(row.item)}</h4>
+                      <p>{getDisplayChannel(row.item)}</p>
+                    </div>
+                    <span className={row.changed ? 'change-badge' : 'same-badge'}>
+                      {row.changed ? 'Changed' : 'Same'}
+                    </span>
+                  </article>
+                ))}
+              </div>
+
+              <div className="plan-placeholder">
+                Affected range and operation estimate will be shown here after
+                the backend comparison API is available.
+              </div>
+            </>
+          ) : (
+            <div className="comparison-empty">
+              Save a target order to compare it with the original snapshot.
+            </div>
+          )}
+        </section>
       </section>
     </main>
   )

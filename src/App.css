@@ -193,6 +193,7 @@
 
 .video-list {
   overflow: hidden;
+  margin-bottom: 16px;
 }
 
 .video-row {
@@ -302,6 +303,118 @@
   color: #991b1b;
 }
 
+.comparison-panel {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.comparison-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 18px;
+  border-bottom: 1px solid #eef0f4;
+}
+
+.comparison-header h3 {
+  margin: 0;
+  color: #111827;
+  font-size: 20px;
+}
+
+.comparison-summary {
+  border-radius: 999px;
+  padding: 5px 10px;
+  background: #f3f4f6;
+  color: #4b5563;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.comparison-row {
+  display: grid;
+  grid-template-columns: 96px 96px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 18px;
+  border-bottom: 1px solid #eef0f4;
+}
+
+.comparison-row:last-child {
+  border-bottom: 0;
+}
+
+.comparison-row.changed {
+  background: #fff7ed;
+}
+
+.comparison-position {
+  display: grid;
+  gap: 4px;
+}
+
+.comparison-position span {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.comparison-position strong {
+  color: #111827;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.comparison-main {
+  min-width: 0;
+}
+
+.comparison-main h4 {
+  margin: 0 0 5px;
+  color: #111827;
+  font-size: 15px;
+}
+
+.comparison-main p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.change-badge,
+.same-badge {
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.change-badge {
+  background: #fed7aa;
+  color: #9a3412;
+}
+
+.same-badge {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.comparison-empty,
+.plan-placeholder {
+  padding: 18px;
+  color: #6b7280;
+  line-height: 1.6;
+}
+
+.plan-placeholder {
+  border-top: 1px solid #eef0f4;
+  background: #f9fafb;
+}
+
 @media (max-width: 900px) {
   .app-shell {
     grid-template-columns: 1fr;
@@ -332,6 +445,20 @@
 
   .order-controls {
     grid-template-columns: 1fr;
+  }
+
+  .comparison-header {
+    flex-direction: column;
+  }
+
+  .comparison-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .comparison-main,
+  .change-badge,
+  .same-badge {
+    grid-column: 1 / -1;
   }
 
   .video-row {
