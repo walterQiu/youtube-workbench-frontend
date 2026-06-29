@@ -54,8 +54,13 @@ function getDisplayThumbnail(item: SnapshotItem) {
   return item.video.thumbnail_url || item.captured_thumbnail_url
 }
 
-function hasOrderChanged(originalItems: SnapshotItem[], orderedItems: SnapshotItem[]) {
-  return originalItems.some((item, index) => item.id !== orderedItems[index]?.id)
+function hasOrderChanged(
+  baseOrderItems: SnapshotItem[],
+  currentOrderItems: SnapshotItem[],
+) {
+  return baseOrderItems.some(
+    (item, index) => item.id !== currentOrderItems[index]?.id,
+  )
 }
 
 function SortableVideoRow({ item, index }: SortableVideoRowProps) {
@@ -115,9 +120,10 @@ function SortableVideoRow({ item, index }: SortableVideoRowProps) {
 
 function App() {
   const originalItems = mockSnapshotItems
-  const [orderedItems, setOrderedItems] = useState<SnapshotItem[]>(() => [
-    ...originalItems,
-  ])
+  const [currentOrderItems, setCurrentOrderItems] = useState<SnapshotItem[]>(
+    () => [...originalItems],
+  )
+  const [targetOrder, setTargetOrder] = useState<SnapshotItem[] | null>(null)
   const [selectedItemId, setSelectedItemId] = useState(originalItems[0].id)
   const [targetPosition, setTargetPosition] = useState('1')
   const sensors = useSensors(
@@ -127,12 +133,22 @@ function App() {
     }),
   )
 
-  const hasUnsavedChanges = hasOrderChanged(originalItems, orderedItems)
+  const savedOrder = targetOrder ?? originalItems
+  const hasUnsavedChanges = hasOrderChanged(savedOrder, currentOrderItems)
+  const targetDiffersFromOriginal = targetOrder
+    ? hasOrderChanged(originalItems, targetOrder)
+    : false
 
   const overviewItems = [
     { label: 'Original snapshot', value: mockSnapshot.name },
-    { label: 'Unsaved changes', value: hasUnsavedChanges ? 'Yes' : 'No' },
-    { label: 'Current order', value: `${orderedItems.length} videos` },
+    {
+      label: 'Target order',
+      value: targetOrder ? `${targetOrder.length} videos saved` : 'Not saved',
+    },
+    {
+      label: 'Target differs',
+      value: targetOrder ? (targetDiffersFromOriginal ? 'Yes' : 'No') : 'Not saved',
+    },
   ]
 
   function moveSelectedItem() {
@@ -142,7 +158,7 @@ function App() {
       return
     }
 
-    setOrderedItems((currentItems) => {
+    setCurrentOrderItems((currentItems) => {
       const currentIndex = currentItems.findIndex(
         (item) => item.id === selectedItemId,
       )
@@ -159,10 +175,14 @@ function App() {
     })
   }
 
-  function resetOrder() {
-    setOrderedItems([...originalItems])
-    setSelectedItemId(originalItems[0].id)
+  function discardChanges() {
+    setCurrentOrderItems([...savedOrder])
+    setSelectedItemId(savedOrder[0].id)
     setTargetPosition('1')
+  }
+
+  function saveTargetOrder() {
+    setTargetOrder([...currentOrderItems])
   }
 
   function handleDragEnd(event: DragEndEvent) {
@@ -172,7 +192,7 @@ function App() {
       return
     }
 
-    setOrderedItems((currentItems) => {
+    setCurrentOrderItems((currentItems) => {
       const oldIndex = currentItems.findIndex((item) => item.id === active.id)
       const newIndex = currentItems.findIndex((item) => item.id === over.id)
 
@@ -234,7 +254,7 @@ function App() {
               value={selectedItemId}
               onChange={(event) => setSelectedItemId(Number(event.target.value))}
             >
-              {orderedItems.map((item, index) => (
+              {currentOrderItems.map((item, index) => (
                 <option key={item.id} value={item.id}>
                   #{index + 1} {getDisplayTitle(item)}
                 </option>
@@ -246,7 +266,7 @@ function App() {
             Move to position
             <input
               min="1"
-              max={orderedItems.length}
+              max={currentOrderItems.length}
               type="number"
               value={targetPosition}
               onChange={(event) => setTargetPosition(event.target.value)}
@@ -257,12 +277,20 @@ function App() {
             Move
           </button>
           <button
+            className="primary-action"
+            disabled={!hasUnsavedChanges}
+            type="button"
+            onClick={saveTargetOrder}
+          >
+            Save Target
+          </button>
+          <button
             className="secondary-action"
             disabled={!hasUnsavedChanges}
             type="button"
-            onClick={resetOrder}
+            onClick={discardChanges}
           >
-            Reset
+            Discard Changes
           </button>
         </section>
 
@@ -272,11 +300,11 @@ function App() {
           sensors={sensors}
         >
           <SortableContext
-            items={orderedItems.map((item) => item.id)}
+            items={currentOrderItems.map((item) => item.id)}
             strategy={verticalListSortingStrategy}
           >
             <section className="video-list" aria-label="Liked videos">
-              {orderedItems.map((item, index) => (
+              {currentOrderItems.map((item, index) => (
                 <SortableVideoRow index={index} item={item} key={item.id} />
               ))}
             </section>

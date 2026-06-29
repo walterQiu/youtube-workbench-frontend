@@ -111,7 +111,7 @@
 
 .order-controls {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) 160px auto auto;
+  grid-template-columns: minmax(220px, 1fr) 160px auto auto auto;
   gap: 12px;
   align-items: end;
   margin-bottom: 16px;
@@ -163,6 +163,7 @@
   color: #374151;
 }
 
+.primary-action:disabled,
 .secondary-action:disabled {
   cursor: not-allowed;
   opacity: 0.45;
