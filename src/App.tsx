@@ -15,6 +15,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { useQuery } from '@tanstack/react-query'
 import { useState, type CSSProperties } from 'react'
 import {
   ArrowUpDown,
@@ -23,8 +24,10 @@ import {
   ListVideo,
   RefreshCw,
   Settings,
+  Wifi,
   WifiOff,
 } from 'lucide-react'
+import { getHealth, listSnapshotItems, listSnapshots } from './api/snapshots'
 import { mockSnapshot, mockSnapshotItems } from './mocks/snapshotItems'
 import type { SnapshotItem } from './types/snapshot'
 import './App.css'
@@ -47,6 +50,13 @@ type ComparisonRow = {
   originalPosition: number
   targetPosition: number
   changed: boolean
+}
+
+type OrderSourceKey = number | 'mock'
+
+type OrderState = {
+  sourceKey: OrderSourceKey
+  items: SnapshotItem[]
 }
 
 function getDisplayTitle(item: SnapshotItem) {
@@ -144,13 +154,36 @@ function SortableVideoRow({ item, index }: SortableVideoRowProps) {
 }
 
 function App() {
-  const originalItems = mockSnapshotItems
-  const [currentOrderItems, setCurrentOrderItems] = useState<SnapshotItem[]>(
-    () => [...originalItems],
+  const [currentOrderState, setCurrentOrderState] = useState<OrderState>(() => ({
+    sourceKey: 'mock',
+    items: [...mockSnapshotItems],
+  }))
+  const [targetOrderState, setTargetOrderState] = useState<OrderState | null>(
+    null,
   )
-  const [targetOrder, setTargetOrder] = useState<SnapshotItem[] | null>(null)
-  const [selectedItemId, setSelectedItemId] = useState(originalItems[0].id)
+  const [selectedItemId, setSelectedItemId] = useState(mockSnapshotItems[0].id)
+  const [selectedSnapshotId, setSelectedSnapshotId] = useState<number | null>(
+    null,
+  )
   const [targetPosition, setTargetPosition] = useState('1')
+  const healthQuery = useQuery({
+    queryKey: ['health'],
+    queryFn: getHealth,
+    retry: 1,
+  })
+  const snapshotsQuery = useQuery({
+    queryKey: ['snapshots'],
+    queryFn: listSnapshots,
+    retry: 1,
+  })
+  const effectiveSelectedSnapshotId =
+    selectedSnapshotId ?? snapshotsQuery.data?.[0]?.id ?? null
+  const snapshotItemsQuery = useQuery({
+    queryKey: ['snapshotItems', effectiveSelectedSnapshotId],
+    queryFn: () => listSnapshotItems(effectiveSelectedSnapshotId as number),
+    enabled: effectiveSelectedSnapshotId !== null,
+    retry: 1,
+  })
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, {
@@ -158,6 +191,31 @@ function App() {
     }),
   )
 
+  const selectedSnapshot = snapshotsQuery.data?.find(
+    (snapshot) => snapshot.id === effectiveSelectedSnapshotId,
+  )
+  const backendSnapshotItems = snapshotItemsQuery.isSuccess
+    ? snapshotItemsQuery.data
+    : null
+  const sourceKey: OrderSourceKey =
+    backendSnapshotItems && effectiveSelectedSnapshotId !== null
+      ? effectiveSelectedSnapshotId
+      : 'mock'
+  const originalItems = backendSnapshotItems ?? mockSnapshotItems
+  const currentOrderItems =
+    currentOrderState.sourceKey === sourceKey
+      ? currentOrderState.items
+      : originalItems
+  const targetOrder =
+    targetOrderState?.sourceKey === sourceKey ? targetOrderState.items : null
+  const activeSelectedItemId = currentOrderItems.some(
+    (item) => item.id === selectedItemId,
+  )
+    ? selectedItemId
+    : currentOrderItems[0]?.id ?? 0
+  const originalSnapshotName = selectedSnapshot
+    ? selectedSnapshot.name || `Snapshot #${selectedSnapshot.id}`
+    : mockSnapshot.name
   const savedOrder = targetOrder ?? originalItems
   const hasUnsavedChanges = hasOrderChanged(savedOrder, currentOrderItems)
   const targetDiffersFromOriginal = targetOrder
@@ -166,9 +224,15 @@ function App() {
   const comparisonRows = targetOrder
     ? getComparisonRows(originalItems, targetOrder)
     : []
+  const connectionLabel = healthQuery.isLoading
+    ? 'Checking backend'
+    : healthQuery.isError
+      ? 'Backend unreachable'
+      : 'Backend connected'
+  const ConnectionIcon = healthQuery.isSuccess ? Wifi : WifiOff
 
   const overviewItems = [
-    { label: 'Original snapshot', value: mockSnapshot.name },
+    { label: 'Original snapshot', value: originalSnapshotName },
     {
       label: 'Target order',
       value: targetOrder ? `${targetOrder.length} videos saved` : 'Not saved',
@@ -186,31 +250,32 @@ function App() {
       return
     }
 
-    setCurrentOrderItems((currentItems) => {
-      const currentIndex = currentItems.findIndex(
-        (item) => item.id === selectedItemId,
-      )
-      const clampedIndex = Math.max(
-        0,
-        Math.min(targetIndex, currentItems.length - 1),
-      )
+    const currentIndex = currentOrderItems.findIndex(
+      (item) => item.id === activeSelectedItemId,
+    )
+    const clampedIndex = Math.max(
+      0,
+      Math.min(targetIndex, currentOrderItems.length - 1),
+    )
 
-      if (currentIndex === -1 || currentIndex === clampedIndex) {
-        return currentItems
-      }
+    if (currentIndex === -1 || currentIndex === clampedIndex) {
+      return
+    }
 
-      return arrayMove(currentItems, currentIndex, clampedIndex)
+    setCurrentOrderState({
+      sourceKey,
+      items: arrayMove(currentOrderItems, currentIndex, clampedIndex),
     })
   }
 
   function discardChanges() {
-    setCurrentOrderItems([...savedOrder])
-    setSelectedItemId(savedOrder[0].id)
+    setCurrentOrderState({ sourceKey, items: [...savedOrder] })
+    setSelectedItemId(savedOrder[0]?.id ?? 0)
     setTargetPosition('1')
   }
 
   function saveTargetOrder() {
-    setTargetOrder([...currentOrderItems])
+    setTargetOrderState({ sourceKey, items: [...currentOrderItems] })
   }
 
   function handleDragEnd(event: DragEndEvent) {
@@ -220,15 +285,16 @@ function App() {
       return
     }
 
-    setCurrentOrderItems((currentItems) => {
-      const oldIndex = currentItems.findIndex((item) => item.id === active.id)
-      const newIndex = currentItems.findIndex((item) => item.id === over.id)
+    const oldIndex = currentOrderItems.findIndex((item) => item.id === active.id)
+    const newIndex = currentOrderItems.findIndex((item) => item.id === over.id)
 
-      if (oldIndex === -1 || newIndex === -1) {
-        return currentItems
-      }
+    if (oldIndex === -1 || newIndex === -1) {
+      return
+    }
 
-      return arrayMove(currentItems, oldIndex, newIndex)
+    setCurrentOrderState({
+      sourceKey,
+      items: arrayMove(currentOrderItems, oldIndex, newIndex),
     })
   }
 
@@ -260,9 +326,15 @@ function App() {
             <p className="section-label">Videos</p>
             <h2 id="workspace-title">Liked videos list</h2>
           </div>
-          <div className="connection-status">
-            <WifiOff aria-hidden="true" size={16} strokeWidth={2} />
-            <span>Backend not connected</span>
+          <div
+            className={
+              healthQuery.isSuccess
+                ? 'connection-status connected'
+                : 'connection-status'
+            }
+          >
+            <ConnectionIcon aria-hidden="true" size={16} strokeWidth={2} />
+            <span>{connectionLabel}</span>
           </div>
         </header>
 
@@ -275,11 +347,78 @@ function App() {
           ))}
         </section>
 
+        <section className="snapshot-panel" aria-labelledby="snapshot-panel-title">
+          <div className="snapshot-panel-header">
+            <div>
+              <p className="section-label">Backend snapshots</p>
+              <h3 id="snapshot-panel-title">Saved snapshots</h3>
+            </div>
+            <span className="snapshot-count">
+              {snapshotsQuery.data ? `${snapshotsQuery.data.length} found` : 'Pending'}
+            </span>
+          </div>
+
+          {snapshotsQuery.isLoading ? (
+            <p className="snapshot-message">Loading snapshots from backend.</p>
+          ) : null}
+
+          {snapshotsQuery.isError ? (
+            <p className="snapshot-message error">
+              Could not load snapshots. The mock list below is still available.
+            </p>
+          ) : null}
+
+          {snapshotsQuery.isSuccess && snapshotsQuery.data.length === 0 ? (
+            <p className="snapshot-message">No backend snapshots found.</p>
+          ) : null}
+
+          {snapshotsQuery.isSuccess && snapshotsQuery.data.length > 0 ? (
+            <div className="snapshot-list">
+              {snapshotsQuery.data.map((snapshot) => (
+                <button
+                  className={
+                    snapshot.id === effectiveSelectedSnapshotId
+                      ? 'snapshot-row selected'
+                      : 'snapshot-row'
+                  }
+                  key={snapshot.id}
+                  onClick={() => setSelectedSnapshotId(snapshot.id)}
+                  type="button"
+                >
+                  <div>
+                    <h4>{snapshot.name || `Snapshot #${snapshot.id}`}</h4>
+                    <p>
+                      {snapshot.kind} · {snapshot.item_count} videos
+                    </p>
+                  </div>
+                  <span>
+                    {snapshot.id === effectiveSelectedSnapshotId
+                      ? 'Selected'
+                      : `#${snapshot.id}`}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {effectiveSelectedSnapshotId !== null && snapshotItemsQuery.isLoading ? (
+            <p className="snapshot-message">Loading selected snapshot items.</p>
+          ) : null}
+
+          {effectiveSelectedSnapshotId !== null && snapshotItemsQuery.isError ? (
+            <p className="snapshot-message error">
+              Could not load selected snapshot items. The mock list below is
+              still available.
+            </p>
+          ) : null}
+        </section>
+
         <section className="order-controls" aria-label="Order editing controls">
           <label>
             Video
             <select
-              value={selectedItemId}
+              disabled={currentOrderItems.length === 0}
+              value={activeSelectedItemId}
               onChange={(event) => setSelectedItemId(Number(event.target.value))}
             >
               {currentOrderItems.map((item, index) => (
@@ -293,6 +432,7 @@ function App() {
           <label>
             Move to position
             <input
+              disabled={currentOrderItems.length === 0}
               min="1"
               max={currentOrderItems.length}
               type="number"
@@ -301,7 +441,12 @@ function App() {
             />
           </label>
 
-          <button className="primary-action" type="button" onClick={moveSelectedItem}>
+          <button
+            className="primary-action"
+            disabled={currentOrderItems.length === 0}
+            type="button"
+            onClick={moveSelectedItem}
+          >
             Move
           </button>
           <button
