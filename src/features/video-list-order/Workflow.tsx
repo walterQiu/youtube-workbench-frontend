@@ -26,6 +26,7 @@ import {
   type OrderSourceKey,
   type OrderState,
 } from './utils'
+import './styles.css'
 
 export function VideoListOrderWorkflow() {
   const [currentOrderState, setCurrentOrderState] = useState<OrderState>(() => ({
