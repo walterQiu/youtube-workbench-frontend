@@ -7,10 +7,8 @@ export type ComparisonRow = {
   changed: boolean
 }
 
-export type OrderSourceKey = number | 'mock'
-
 export type OrderState = {
-  sourceKey: OrderSourceKey
+  snapshotId: number
   items: SnapshotItem[]
 }
 
