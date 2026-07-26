@@ -198,6 +198,135 @@ No request body.
 - `200 OK`: request succeeded.
 - `404 Not Found`: snapshot does not exist.
 
+## Create Target Snapshot
+
+Create a new target snapshot from an existing source snapshot.
+
+```http
+POST /api/snapshots/{source_snapshot_id}/targets/
+```
+
+This endpoint creates a new versioned target snapshot each time it succeeds. It
+does not overwrite earlier target snapshots.
+
+### Path Parameters
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `source_snapshot_id` | number | Source snapshot primary key. |
+
+### Request
+
+```json
+{
+  "name": "Edited liked videos",
+  "items": [
+    { "source_item_id": 101 },
+    { "source_item_id": 99 },
+    { "source_item_id": 105 }
+  ]
+}
+```
+
+### Request Fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | string | Human-readable name for the created target snapshot. May be empty. |
+| `items` | array | Source snapshot items in the desired target order. |
+| `items[].source_item_id` | number | Snapshot item ID from the source snapshot. |
+
+### Source Snapshot Rules
+
+Allowed source snapshot kinds:
+
+- `original`
+- `manual`
+- `target`
+
+Disallowed source snapshot kinds:
+
+- `verification`
+
+### Validation Rules
+
+- `source_snapshot_id` must exist.
+- The source snapshot kind must be allowed.
+- `items` must contain every item from the source snapshot exactly once.
+- Every `source_item_id` must belong to the source snapshot.
+- Duplicate `source_item_id` values are rejected.
+- Missing source items are rejected.
+- Replacement videos are not supported by this endpoint yet.
+
+### Response
+
+Successful requests return `201 Created`.
+
+```json
+{
+  "id": 5,
+  "kind": "target",
+  "name": "Edited liked videos",
+  "source_snapshot": 1,
+  "retrieved_at": null,
+  "created_at": "2026-07-26T12:00:00+08:00",
+  "updated_at": "2026-07-26T12:00:00+08:00",
+  "item_count": 3
+}
+```
+
+The response contains target snapshot metadata only. To render the created
+target order, use the returned `id` as `snapshot_id` with the existing List
+Snapshot Items endpoint:
+
+```http
+GET /api/snapshots/{snapshot_id}/items/
+```
+
+### Status Codes
+
+- `201 Created`: target snapshot was created.
+- `400 Bad Request`: request payload or target order validation failed.
+- `404 Not Found`: source snapshot does not exist.
+
+### Error Response Examples
+
+Source snapshot does not exist:
+
+```http
+404 Not Found
+```
+
+Source snapshot kind is not allowed:
+
+```http
+400 Bad Request
+```
+
+```json
+{
+  "source_snapshot": [
+    "Target snapshots can only be created from original, manual, or target snapshots."
+  ]
+}
+```
+
+Invalid item set:
+
+```http
+400 Bad Request
+```
+
+```json
+{
+  "items": {
+    "duplicate_source_item_ids": [101],
+    "missing_source_item_ids": [99],
+    "unknown_source_item_ids": [500]
+  }
+}
+```
+
 ## Notes For Frontend
 
 - API field names currently use `snake_case`.
@@ -206,3 +335,5 @@ No request body.
 - `captured_*` metadata represents the value stored on that specific snapshot item.
 - Empty strings are expected for metadata that is unavailable.
 - `retrieved_at` can be `null` for locally created snapshots such as `manual` or `target`.
+- Target snapshot creation uses `source_item_id`, not `video_id`, because the
+  sortable unit is the source snapshot item.
